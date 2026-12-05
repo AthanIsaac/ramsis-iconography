@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import './Projects.css';
 
@@ -72,22 +72,72 @@ const Projects = () => {
   const changePage = (projectIndex, newPage) =>
     setCurrentPages(prev => ({ ...prev, [projectIndex]: newPage }));
 
+  const imgWrapRef = useRef(null);
   const touchStartX = useRef(null);
   const touchStartY = useRef(null);
+  const touchDragging = useRef(false);
+  const suppressNextClick = useRef(false);
+
+  // Reset the drag offset as soon as the displayed image changes (before paint)
+  const currentSrc = lightbox ? lightbox.src : null;
+  useLayoutEffect(() => {
+    if (imgWrapRef.current) {
+      imgWrapRef.current.style.transition = 'none';
+      imgWrapRef.current.style.transform = '';
+    }
+  }, [currentSrc]);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onMove = (e) => {
+      if (touchStartX.current === null) return;
+      const dx = e.touches[0].clientX - touchStartX.current;
+      const dy = e.touches[0].clientY - touchStartY.current;
+      if (!touchDragging.current) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        touchDragging.current = Math.abs(dx) >= Math.abs(dy);
+      }
+      if (!touchDragging.current) return;
+      e.preventDefault();
+      if (imgWrapRef.current) {
+        imgWrapRef.current.style.transition = 'none';
+        imgWrapRef.current.style.transform = `translateX(${dx}px)`;
+      }
+    };
+    window.addEventListener('touchmove', onMove, { passive: false });
+    return () => window.removeEventListener('touchmove', onMove);
+  }, [lightbox]);
 
   const handleTouchStart = (e) => {
     touchStartX.current = e.touches[0].clientX;
     touchStartY.current = e.touches[0].clientY;
+    touchDragging.current = false;
   };
 
   const handleTouchEnd = (e) => {
     if (touchStartX.current === null) return;
-    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
-    const deltaY = e.changedTouches[0].clientY - touchStartY.current;
-    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 50)
-      navigateLightbox(deltaX < 0 ? 1 : -1);
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    const wasDragging = touchDragging.current;
     touchStartX.current = null;
     touchStartY.current = null;
+    touchDragging.current = false;
+    if (!wasDragging) return;
+    suppressNextClick.current = true;
+    const dir = dx < 0 ? 1 : -1;
+    const lbImages = projects[lightbox.projectIndex].images;
+    const target = lightbox.imageIndex + dir;
+    if (Math.abs(dx) > 50 && target >= 0 && target < lbImages.length) {
+      if (imgWrapRef.current) {
+        imgWrapRef.current.style.transition = 'transform 0.2s ease-out';
+        imgWrapRef.current.style.transform = `translateX(${-dir * 100}vw)`;
+      }
+      setTimeout(() => navigateLightbox(dir), 200);
+    } else {
+      if (imgWrapRef.current) {
+        imgWrapRef.current.style.transition = 'transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+        imgWrapRef.current.style.transform = '';
+      }
+    }
   };
 
   const openLightbox = (projectIndex, imageIndex) => {
@@ -123,7 +173,7 @@ const Projects = () => {
   return (
     <div className="projects-page">
       {lightbox && (
-        <div className="lightbox-overlay" onClick={() => setLightbox(null)} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+        <div className="lightbox-overlay" onClick={() => { if (suppressNextClick.current) { suppressNextClick.current = false; return; } setLightbox(null); }} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
           <button className="lightbox-close" onClick={() => setLightbox(null)} aria-label="Close">✕</button>
           <button
             className="lightbox-nav lightbox-prev"
@@ -133,8 +183,14 @@ const Projects = () => {
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
-          <div className="lightbox-img-wrap" onClick={e => e.stopPropagation()}>
+          <div className="lightbox-img-wrap" ref={imgWrapRef} onClick={e => e.stopPropagation()}>
+            {lightbox.imageIndex > 0 && (
+              <img className="lightbox-neighbor lightbox-neighbor-prev" src={projects[lightbox.projectIndex].images[lightbox.imageIndex - 1].src} alt="" aria-hidden="true" />
+            )}
             <img src={lightbox.src} alt="Full view" />
+            {lightbox.imageIndex < projects[lightbox.projectIndex].images.length - 1 && (
+              <img className="lightbox-neighbor lightbox-neighbor-next" src={projects[lightbox.projectIndex].images[lightbox.imageIndex + 1].src} alt="" aria-hidden="true" />
+            )}
           </div>
           <button
             className="lightbox-nav lightbox-next"
