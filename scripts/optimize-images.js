@@ -31,10 +31,21 @@ function isHeic(filePath) {
   }
 }
 
-async function writeVariants(buf, base, ext) {
-  await sharp(buf).webp({ quality: 85 }).toFile(base + '.webp');
-  await sharp(buf).resize(800, null, { withoutEnlargement: true }).webp({ quality: 82 }).toFile(base + '-800.webp');
-  await sharp(buf).resize(800, null, { withoutEnlargement: true }).jpeg({ quality: 82, progressive: true }).toFile(base + '-800.jpg');
+// Generated variants (never treated as source images)
+const VARIANT_WIDTHS = [800, 1600];
+const isVariant = (file) => /-(800|1600)\.(webp|jpe?g)$/i.test(file);
+
+// Only CI rewrites the originals (watermark). Running this locally just writes
+// variants, so re-running never stacks a second watermark onto your files.
+const IS_CI = !!process.env.CI;
+
+async function writeVariants(buf, base) {
+  for (const width of VARIANT_WIDTHS) {
+    await sharp(buf)
+      .resize(width, null, { withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toFile(`${base}-${width}.webp`);
+  }
 }
 
 async function optimize() {
@@ -43,6 +54,7 @@ async function optimize() {
   const watermarkMeta = hasWatermark ? await sharp(watermarkRaw).metadata() : null;
 
   if (!hasWatermark) console.warn('Warning: public/watermark.png not found — gallery icons will have no watermark');
+  if (!IS_CI) console.log('Not running in CI: originals are left untouched (variants only).');
 
   let count = 0;
 
@@ -85,9 +97,11 @@ async function optimize() {
   }
 
   // Watermark gallery/slideshow icons + generate WebP and thumbnail variants
-  for (const file of walk(iconsDir).filter(f => /\.(jpe?g|png|webp)$/i.test(f))) {
+  for (const file of walk(iconsDir).filter(f => /\.(jpe?g|png|webp)$/i.test(f) && !isVariant(f))) {
     const base = file.replace(/\.[^.]+$/, '');
     const ext  = path.extname(file).toLowerCase();
+    // Skip a stray "name.webp" that sits next to "name.jpg/.png" (leftover from older runs)
+    if (ext === '.webp' && ['.jpg', '.jpeg', '.png'].some(e => fs.existsSync(base + e))) continue;
     const tmp  = file + '.tmp';
 
     if (watermarkNames.has(path.basename(file)) && watermarkRaw) {
@@ -106,18 +120,19 @@ async function optimize() {
           .composite([{ input: resized, gravity: 'center', blend: 'over' }])
           .toBuffer();
 
-        // Write watermarked original format
-        if (ext === '.jpg' || ext === '.jpeg') {
-          await sharp(wmBuf).jpeg({ quality: 82, progressive: true }).toFile(tmp);
-        } else if (ext === '.png') {
-          await sharp(wmBuf).png({ compressionLevel: 9 }).toFile(tmp);
-        } else if (ext === '.webp') {
-          await sharp(wmBuf).webp({ quality: 82 }).toFile(tmp);
+        // Write watermarked original format (CI only)
+        if (IS_CI) {
+          if (ext === '.jpg' || ext === '.jpeg') {
+            await sharp(wmBuf).jpeg({ quality: 82, progressive: true }).toFile(tmp);
+          } else if (ext === '.png') {
+            await sharp(wmBuf).png({ compressionLevel: 9 }).toFile(tmp);
+          } else if (ext === '.webp') {
+            await sharp(wmBuf).webp({ quality: 82 }).toFile(tmp);
+          }
+          fs.renameSync(tmp, file);
         }
-        fs.renameSync(tmp, file);
 
-        // WebP full size + 800w thumbnail
-        await writeVariants(wmBuf, base, ext);
+        await writeVariants(wmBuf, base);
         count++;
       } catch (e) {
         if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
@@ -127,7 +142,7 @@ async function optimize() {
       // Non-gallery icon (history, portraits, etc.) — generate WebP variants only, don't touch original
       try {
         const buf = await sharp(file).rotate().toBuffer();
-        await writeVariants(buf, base, ext);
+        await writeVariants(buf, base);
         count++;
       } catch (e) {
         console.error(`Skipped variants for ${path.basename(file)}: ${e.message}`);
@@ -137,12 +152,12 @@ async function optimize() {
 
   // Generate WebP + thumbnail variants for project images — originals untouched
   for (const file of walk(uploadsDir).filter(f =>
-    /\.(jpe?g|png)$/i.test(f) && !f.startsWith(iconsDir) && !/-800\.(jpg|webp)$/.test(f)
+    /\.(jpe?g|png)$/i.test(f) && !f.startsWith(iconsDir) && !isVariant(f)
   )) {
     const base = file.replace(/\.[^.]+$/, '');
     try {
       const buf = await sharp(file).rotate().toBuffer();
-      await writeVariants(buf, base, path.extname(file).toLowerCase());
+      await writeVariants(buf, base);
       count++;
     } catch (e) {
       console.error(`Skipped variants for ${path.basename(file)}: ${e.message}`);
