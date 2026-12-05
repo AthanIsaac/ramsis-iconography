@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useScrollEffect } from '../hooks/useScrollEffect';
+import { useParallax } from '../hooks/useParallax';
+import { useRevealOnScroll } from '../hooks/useRevealOnScroll';
 import LazyImage from '../components/LazyImage';
 import './History.css';
 
@@ -15,10 +17,7 @@ const History = () => {
   const timelineRef = useRef(null);
   const progressRef = useRef(null);
 
-  useScrollEffect(() => {
-    const rate = window.pageYOffset * -0.1;
-    document.documentElement.style.setProperty('--scroll-offset', `${rate}px`);
-  });
+  useParallax();
 
   useScrollEffect(() => {
     if (timelineRef.current && progressRef.current) {
@@ -36,20 +35,16 @@ const History = () => {
     }
   });
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); }),
-      { threshold: 0.1, rootMargin: '0px 0px -40px 0px' }
-    );
-    document.querySelectorAll('.animate-in').forEach(el => observer.observe(el));
+  useRevealOnScroll();
 
+  useEffect(() => {
     const timelineObserver = new IntersectionObserver(
       (entries) => entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('timeline-item-visible'); }),
       { threshold: 0.3, rootMargin: '-50px 0px' }
     );
     document.querySelectorAll('.timeline-item').forEach(el => timelineObserver.observe(el));
 
-    return () => { observer.disconnect(); timelineObserver.disconnect(); };
+    return () => timelineObserver.disconnect();
   }, []);
 
   return (

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import emailjs from '@emailjs/browser';
+import { useParallax } from '../hooks/useParallax';
+import { useRevealOnScroll } from '../hooks/useRevealOnScroll';
 import './Contact.css';
 
 const faqs = [
@@ -36,23 +38,9 @@ const Contact = () => {
     { value: 'custom', label: 'Larger Size (Custom Quote)', price: null }
   ];
 
-  useEffect(() => {
-    const handleScroll = () => {
-      const rate = window.pageYOffset * -0.1;
-      document.documentElement.style.setProperty('--scroll-offset', `${rate}px`);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  useParallax();
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); }),
-      { threshold: 0.1, rootMargin: '0px 0px -40px 0px' }
-    );
-    document.querySelectorAll('.animate-in').forEach(el => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
+  useRevealOnScroll();
 
   // Helper function to get estimated price
   const getEstimatedPrice = () => {
@@ -183,8 +171,6 @@ const Contact = () => {
         message: formData.message,
         submission_date: new Date().toLocaleString()
       };
-
-      console.log('Template params:', templateParams);
 
       // Send email using EmailJS
       const result = await emailjs.send(

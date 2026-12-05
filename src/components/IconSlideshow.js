@@ -1,5 +1,6 @@
-import React, { useReducer, useState, useEffect, useRef, useCallback } from 'react';
+import React, { useReducer, useEffect, useRef, useCallback } from 'react';
 import LazyImage from './LazyImage';
+import { useJson } from '../hooks/useJson';
 import './IconSlideshow.css';
 
 const SWIPE_MIN_PX  = 50;
@@ -29,13 +30,8 @@ function reducer(state, { type, total, target }) {
 
 // ── Component ─────────────────────────────────────────────────────────────
 const IconSlideshow = () => {
-  const [icons, setIcons] = useState([]);
-
-  useEffect(() => {
-    fetch('/data/slideshow.json')
-      .then(r => r.json())
-      .then(data => setIcons(data.images));
-  }, []);
+  const { data } = useJson('/data/slideshow.json');
+  const icons = data?.images ?? [];
 
   const extendedIcons = icons.length > 0 ? [...icons, icons[0]] : [];
 
@@ -203,12 +199,12 @@ const IconSlideshow = () => {
           onTransitionEnd={handleTransitionEnd}
         >
           {extendedIcons.map((icon, i) => (
-            <div key={i} className={`slide${icon.isLandscape ? ' landscape-slide' : ''}`}>
+            <div key={i} className="slide">
               <LazyImage
                 src={icon.src}
                 alt={icon.alt}
                 priority={i === 0}
-                imgClassName={`slide-image${icon.isLandscape ? ' landscape-image' : ''}`}
+                imgClassName="slide-image"
                 sizes="100vw"
               />
             </div>

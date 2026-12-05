@@ -1,7 +1,10 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import './Home.css';
 import IconSlideshow from '../components/IconSlideshow';
+import LazyImage from '../components/LazyImage';
+import { useParallax } from '../hooks/useParallax';
+import { useRevealOnScroll } from '../hooks/useRevealOnScroll';
 
 const previewIcons = [
   { src: '/uploads/icons/Christ.jpg', alt: 'Christ Pantocrator' },
@@ -10,23 +13,9 @@ const previewIcons = [
 ];
 
 const Home = () => {
-  useEffect(() => {
-    const handleScroll = () => {
-      const rate = window.pageYOffset * -0.1;
-      document.documentElement.style.setProperty('--scroll-offset', `${rate}px`);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  useParallax();
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); }),
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
-    );
-    document.querySelectorAll('.animate-in').forEach(el => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
+  useRevealOnScroll();
 
   return (
     <div className="home">
@@ -53,10 +42,10 @@ const Home = () => {
             <Link to="/about" className="btn btn-ghost">Learn More →</Link>
           </div>
           <div className="about-image">
-            <img
+            <LazyImage
               src="/uploads/icons/george.jpg"
               alt="George Ramsis - Iconographer"
-              decoding="async"
+              sizes="(max-width: 768px) 100vw, 480px"
             />
           </div>
         </div>
@@ -77,7 +66,7 @@ const Home = () => {
                 className="preview-item animate-in"
                 style={{ transitionDelay: `${i * 0.1}s` }}
               >
-                <img src={icon.src} alt={icon.alt} loading="lazy" decoding="async" />
+                <LazyImage src={icon.src} alt={icon.alt} sizes="(max-width: 768px) 100vw, 400px" />
               </Link>
             ))}
           </div>

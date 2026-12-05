@@ -1,5 +1,7 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
+import { useParallax } from '../hooks/useParallax';
+import { useRevealOnScroll } from '../hooks/useRevealOnScroll';
 import './About.css';
 
 const credentials = [
@@ -9,23 +11,9 @@ const credentials = [
 ];
 
 const About = () => {
-  useEffect(() => {
-    const handleScroll = () => {
-      const rate = window.pageYOffset * -0.1;
-      document.documentElement.style.setProperty('--scroll-offset', `${rate}px`);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  useParallax();
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); }),
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
-    );
-    document.querySelectorAll('.animate-in').forEach(el => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
+  useRevealOnScroll();
 
   return (
     <div className="about">
