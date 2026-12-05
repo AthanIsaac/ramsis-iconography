@@ -13,7 +13,7 @@ public_folder: /uploads
 collections:
   - name: gallery
     label: Gallery
-    media_folder: public/uploads/icons
+    media_folder: ../uploads/icons
     public_folder: /uploads/icons
     files:
       - name: gallery
@@ -38,7 +38,7 @@ collections:
 
   - name: slideshow
     label: Slideshow
-    media_folder: public/uploads/icons
+    media_folder: ../uploads/icons
     public_folder: /uploads/icons
     files:
       - name: slideshow
@@ -58,7 +58,7 @@ collections:
 
   - name: projects
     label: Projects
-    media_folder: public/uploads/projects
+    media_folder: ../uploads/projects
     public_folder: /uploads/projects
     files:
       - name: projects
